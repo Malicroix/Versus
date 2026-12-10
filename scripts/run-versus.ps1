@@ -16,7 +16,7 @@ if (-not $node -or -not (Test-Path $node)) { Log "ERREUR : node.exe introuvable.
 
 # Relance le serveur s'il s'arrete
 while ($true) {
-    & $node --watch-path=server.js "server.js" *>> $log
+    & $node "server.js" *>> $log
     Log "Le serveur s'est arrete (code $LASTEXITCODE), relance dans 5 s"
     Start-Sleep -Seconds 5
 }

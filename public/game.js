@@ -52,7 +52,7 @@ let cfg = null, myId = -1, inGame = false, phase = 'countdown', countdown = 0;
 let ents = new Map(), bullets = [], snapT = 0, explosions = [];
 let level = 0, obstacles = [], obstaclePaths = [];
 let fightAt = null;          // instant (performance.now) du « GO ! »
-const HALO_AFTER_GO = 2500;  // ms de halo après le début du combat
+const BORDER_PX = 9;         // épaisseur du contour de l'arène (pixels écran)
 
 const LEVEL_TEXT = ['aucun obstacle', '1 forme au centre', '2 formes', '3 formes', '4 formes', '5 formes'];
 function renderLevels(id, current, max, enabled) {
@@ -272,29 +272,24 @@ function drawGlassChevron(x, y, r, aim, col) {
   ctx.restore();
 }
 
-// Halo clignotant autour de son propre personnage au début de la partie
+// Halo clignotant autour de son propre personnage pendant le compte à rebours
 function drawHalo(e, now) {
-  let fade = 1;
-  if (fightAt !== null) {
-    const t = now - fightAt;
-    if (t > HALO_AFTER_GO) return;
-    fade = Math.min(1, (HALO_AFTER_GO - t) / 600);   // s'efface doucement à la fin
-  }
+  if (fightAt !== null) return;   // disparaît dès le début du combat
   const x = e.rx, y = e.ry, r = cfg.R, col = COLORS[e.team];
   const blink = 0.5 + 0.5 * Math.sin(now / 1000 * Math.PI * 2 * 2.5);   // 2,5 clignotements/s
   // lueur diffuse
   const g = ctx.createRadialGradient(x, y, r, x, y, r * 4.5);
-  g.addColorStop(0, 'rgba(255,255,255,' + (0.55 * blink * fade) + ')');
-  g.addColorStop(0.4, rgba(col, 0.35 * blink * fade));
+  g.addColorStop(0, 'rgba(255,255,255,' + 0.55 * blink + ')');
+  g.addColorStop(0.4, rgba(col, 0.35 * blink));
   g.addColorStop(1, rgba(col, 0));
   ctx.beginPath(); ctx.arc(x, y, r * 4.5, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
   // anneau blanc qui pulse
   ctx.beginPath(); ctx.arc(x, y, r * (2.4 + 0.5 * blink), 0, Math.PI * 2);
-  ctx.lineWidth = Math.max(2.5 / view.s, r * 0.18); ctx.strokeStyle = 'rgba(255,255,255,' + ((0.4 + 0.6 * blink) * fade) + ')'; ctx.stroke();
+  ctx.lineWidth = Math.max(2.5 / view.s, r * 0.18); ctx.strokeStyle = 'rgba(255,255,255,' + ((0.4 + 0.6 * blink)) + ')'; ctx.stroke();
   // onde qui s'élargit
   const p = (now % 900) / 900;
   ctx.beginPath(); ctx.arc(x, y, r * (1.5 + p * 4), 0, Math.PI * 2);
-  ctx.lineWidth = 1.5 / view.s; ctx.strokeStyle = 'rgba(255,255,255,' + ((1 - p) * 0.7 * fade) + ')'; ctx.stroke();
+  ctx.lineWidth = 1.5 / view.s; ctx.strokeStyle = 'rgba(255,255,255,' + ((1 - p) * 0.7) + ')'; ctx.stroke();
 }
 
 function drawChar(e, isMe) {
@@ -302,6 +297,28 @@ function drawChar(e, isMe) {
   const aim = isMe && inGame ? Math.atan2(mouse.y - y, mouse.x - x) : e.raim;
   drawGlassChevron(x, y, cfg.R, aim, col);
   drawGlassSphere(x, y, cfg.R, col, isMe, e.name);
+}
+
+// Contour glossy de l'arène, à la couleur du joueur
+function drawArenaBorder(col) {
+  const s = view.s, b = BORDER_PX / s, W = cfg.W, H = cfg.H;
+  const rect = (o) => { ctx.beginPath(); ctx.rect(-o, -o, W + 2 * o, H + 2 * o); };
+  ctx.save(); ctx.lineJoin = 'round';
+  // lueur colorée
+  ctx.shadowColor = rgba(col, 0.7); ctx.shadowBlur = BORDER_PX * 1.6;
+  rect(b / 2); ctx.lineWidth = b; ctx.strokeStyle = shade(col, -0.45); ctx.stroke();
+  ctx.shadowBlur = 0;
+  // corps : dégradé lumière en haut à gauche
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, shade(col, 0.4)); g.addColorStop(0.45, col); g.addColorStop(1, shade(col, -0.35));
+  rect(b / 2); ctx.lineWidth = b * 0.8; ctx.strokeStyle = g; ctx.stroke();
+  // reflet spéculaire le long du bord extérieur
+  const h = ctx.createLinearGradient(0, 0, W, H);
+  h.addColorStop(0, 'rgba(255,255,255,0.85)'); h.addColorStop(0.5, 'rgba(255,255,255,0.45)'); h.addColorStop(1, 'rgba(255,255,255,0.2)');
+  rect(b * 0.68); ctx.lineWidth = b * 0.22; ctx.strokeStyle = h; ctx.stroke();
+  // fine arête sombre côté arène
+  rect(0); ctx.lineWidth = 1 / s; ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.stroke();
+  ctx.restore();
 }
 
 // Obstacles : blocs de verre fumé
@@ -335,13 +352,15 @@ function frame(now) {
   const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
   ctx.clearRect(0, 0, innerWidth, innerHeight);
   if (cfg && (inGame || overFrozen)) {
-    view.s = Math.min(innerWidth / cfg.W, innerHeight / cfg.H);
+    const margin = BORDER_PX * 2.5;   // place pour le contour et sa lueur
+    view.s = Math.min((innerWidth - 2 * margin) / cfg.W, (innerHeight - 2 * margin) / cfg.H);
     view.ox = (innerWidth - cfg.W * view.s) / 2; view.oy = (innerHeight - cfg.H * view.s) / 2;
     ctx.save();
     ctx.translate(view.ox, view.oy); ctx.scale(view.s, view.s);
     // arène
     ctx.fillStyle = '#10161e'; ctx.fillRect(0, 0, cfg.W, cfg.H);
-    ctx.strokeStyle = '#3a4656'; ctx.lineWidth = 3 / view.s; ctx.strokeRect(0, 0, cfg.W, cfg.H);
+    const meB = ents.get(myId);
+    drawArenaBorder(meB ? COLORS[meB.team] : '#3a4656');
     drawObstacles();
     // lissage des positions
     const k = Math.min(1, dt * 22);

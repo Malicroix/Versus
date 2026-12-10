@@ -1,0 +1,10 @@
+{
+  "name": "versus",
+  "version": "0.1.0",
+  "description": "Jeu d'arène en navigateur - équipes, tirs et conversions",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "ws": "^8.18.0" },
+  "license": "UNLICENSED",
+  "private": true
+}

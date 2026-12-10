@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Versus</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud" class="hidden"></div>
+<div id="countdown" class="hidden"></div>
+
+<!-- Menu -->
+<div id="menu" class="panel">
+  <h1>VERSUS</h1>
+  <label for="pseudo">Pseudo (3 lettres)</label>
+  <input id="pseudo" maxlength="3" autocomplete="off" spellcheck="false" placeholder="ABC">
+  <button id="btnOnline" disabled>Jouer en ligne<small>attendre ou rejoindre un joueur</small></button>
+  <button id="btnAI" disabled>Affronter une IA</button>
+  <p id="menuMsg" class="msg"></p>
+</div>
+
+<!-- Attente -->
+<div id="waiting" class="panel hidden">
+  <div class="loader"></div>
+  <h2>En attente d'un autre joueur…</h2>
+  <button id="btnCancelWait" class="secondary">Annuler</button>
+</div>
+
+<!-- Choix d'équipe -->
+<div id="choose" class="panel hidden">
+  <h2><span id="hostName"></span> est déjà connecté</h2>
+  <button id="btnSame">Rejoindre son équipe<small>contre 2 IA</small></button>
+  <button id="btnOpp">Rejoindre l'équipe adverse</button>
+  <button id="btnCancelChoose" class="secondary">Annuler</button>
+</div>
+
+<!-- Composition des équipes -->
+<div id="setup" class="panel hidden wide">
+  <h2>Composez vos équipes</h2>
+  <div class="teams">
+    <div class="team" id="teamA"></div>
+    <div class="vs">VS</div>
+    <div class="team" id="teamB"></div>
+  </div>
+  <div class="levelRow"><span>Niveau</span><div class="levels" id="setupLevels"></div></div>
+  <button id="btnReady">PRÊT !</button>
+  <button id="btnCancelSetup" class="secondary">Quitter</button>
+</div>
+
+<!-- Fin de partie -->
+<div id="over" class="panel hidden">
+  <h2 id="overTitle"></h2>
+  <div id="board"></div>
+  <div class="levelRow"><span>Niveau</span><div class="levels" id="overLevels"></div></div>
+  <p id="levelHint" class="hint"></p>
+  <button id="btnReplay">Relancer cette partie<small>mêmes équipes de départ</small></button>
+  <button id="btnReconfig" class="secondary">Recommencer un jeu</button>
+  <p id="replayMsg" class="msg"></p>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>

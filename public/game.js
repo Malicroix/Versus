@@ -51,6 +51,8 @@ updateMenuButtons();
 let cfg = null, myId = -1, inGame = false, phase = 'countdown', countdown = 0;
 let ents = new Map(), bullets = [], snapT = 0, explosions = [];
 let level = 0, obstacles = [], obstaclePaths = [];
+let fightAt = null;          // instant (performance.now) du « GO ! »
+const HALO_AFTER_GO = 2500;  // ms de halo après le début du combat
 
 const LEVEL_TEXT = ['aucun obstacle', '1 forme au centre', '2 formes', '3 formes', '4 formes', '5 formes'];
 function renderLevels(id, current, max, enabled) {
@@ -73,7 +75,7 @@ function onMessage(m) {
     case 'peerLeft': show('menu'); $('menuMsg').textContent = 'L\'autre joueur a quitté.'; break;
     case 'setup': renderSetup(m); show('setup'); break;
     case 'start':
-      cfg = m.cfg; myId = m.you; inGame = true; ents = new Map(); bullets = []; explosions = [];
+      cfg = m.cfg; myId = m.you; inGame = true; ents = new Map(); bullets = []; explosions = []; fightAt = null;
       level = m.level || 0; obstacles = m.obstacles || [];
       obstaclePaths = obstacles.map((pts) => { const p = new Path2D(); pts.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y))); p.closePath(); return p; });
       document.querySelectorAll('.panel').forEach((p) => p.classList.add('hidden'));
@@ -123,6 +125,7 @@ function renderSetup(m) {
 }
 
 function onSnapshot(m) {
+  if (m.ph === 'fight' && fightAt === null) fightAt = performance.now();
   phase = m.ph; countdown = m.cd; snapT = performance.now();
   const seen = new Set();
   for (const [id, x, y, aim, team, sw, name] of m.p) {
@@ -269,6 +272,31 @@ function drawGlassChevron(x, y, r, aim, col) {
   ctx.restore();
 }
 
+// Halo clignotant autour de son propre personnage au début de la partie
+function drawHalo(e, now) {
+  let fade = 1;
+  if (fightAt !== null) {
+    const t = now - fightAt;
+    if (t > HALO_AFTER_GO) return;
+    fade = Math.min(1, (HALO_AFTER_GO - t) / 600);   // s'efface doucement à la fin
+  }
+  const x = e.rx, y = e.ry, r = cfg.R, col = COLORS[e.team];
+  const blink = 0.5 + 0.5 * Math.sin(now / 1000 * Math.PI * 2 * 2.5);   // 2,5 clignotements/s
+  // lueur diffuse
+  const g = ctx.createRadialGradient(x, y, r, x, y, r * 4.5);
+  g.addColorStop(0, 'rgba(255,255,255,' + (0.55 * blink * fade) + ')');
+  g.addColorStop(0.4, rgba(col, 0.35 * blink * fade));
+  g.addColorStop(1, rgba(col, 0));
+  ctx.beginPath(); ctx.arc(x, y, r * 4.5, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+  // anneau blanc qui pulse
+  ctx.beginPath(); ctx.arc(x, y, r * (2.4 + 0.5 * blink), 0, Math.PI * 2);
+  ctx.lineWidth = Math.max(2.5 / view.s, r * 0.18); ctx.strokeStyle = 'rgba(255,255,255,' + ((0.4 + 0.6 * blink) * fade) + ')'; ctx.stroke();
+  // onde qui s'élargit
+  const p = (now % 900) / 900;
+  ctx.beginPath(); ctx.arc(x, y, r * (1.5 + p * 4), 0, Math.PI * 2);
+  ctx.lineWidth = 1.5 / view.s; ctx.strokeStyle = 'rgba(255,255,255,' + ((1 - p) * 0.7 * fade) + ')'; ctx.stroke();
+}
+
 function drawChar(e, isMe) {
   const x = e.rx, y = e.ry, col = COLORS[e.team];
   const aim = isMe && inGame ? Math.atan2(mouse.y - y, mouse.x - x) : e.raim;
@@ -336,6 +364,8 @@ function frame(now) {
       ctx.beginPath(); ctx.moveTo(px - ux * L * 0.4, py - uy * L * 0.4); ctx.lineTo(px + ux * L, py + uy * L);
       ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = Math.max(0.8 / view.s, 0.035); ctx.stroke();
     }
+    const meE = ents.get(myId);
+    if (meE && inGame) drawHalo(meE, now);
     ents.forEach((e) => drawChar(e, e.id === myId));
     // explosions
     explosions = explosions.filter((x) => performance.now() - x.t0 < 600);
